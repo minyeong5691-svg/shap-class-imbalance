@@ -1,0 +1,35 @@
+# LaTeX build artifacts
+latex/*.aux
+latex/*.bbl
+latex/*.blg
+latex/*.log
+latex/*.out
+latex/*.synctex.gz
+latex/manuscript*.pdf
+latex/main*.pdf
+latex/manuscript_backup.tex
+latex/LaTeX_DL_468198_240419/
+latex/Orcidlogo.pdf
+latex/sn-mathphys-num.bst
+latex/check_*
+latex/_test_*
+latex/page*.png
+latex/disc*.png
+latex/p*.png
+latex/titlepage*.png
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# CatBoost temp
+catboost_info/
+
+# Paper draft (md sources)
+paper_draft/
+
+# Process notes
+process.md
+literature_review_notes.md
+AIRD_research_design.md

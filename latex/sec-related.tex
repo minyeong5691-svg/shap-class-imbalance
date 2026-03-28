@@ -1,0 +1,69 @@
+\section{Related Work}\label{sec:related}
+
+This section reviews three bodies of literature relevant to the present study: (1) class imbalance and its mitigation in machine learning, (2) SHAP and its theoretical foundations, and (3) the emerging research on XAI reliability under data quality challenges, with particular focus on class imbalance.
+
+\subsection{Class Imbalance in Machine Learning}
+
+Class imbalance---where one class significantly outnumbers the other---is a pervasive challenge in real-world classification tasks, including fraud detection, medical diagnosis, fault detection, and customer churn prediction \cite{krawczyk2016learning}. The detrimental effects of imbalance on classification performance are well-documented: standard classifiers tend to favor the majority class, resulting in poor minority class recall \cite{he2009learning}.
+
+A substantial body of work has developed mitigation strategies at the data level (SMOTE and its variants \cite{chawla2002smote}), the algorithm level (cost-sensitive learning \cite{elkan2001foundations}), and the ensemble level (balanced bagging \cite{lemaitre2017imbalanced}). While these methods effectively improve classification metrics such as F1-score and AUC (Area Under the ROC Curve), their impact on model interpretability has received far less attention.
+
+\subsection{SHAP and Explainable AI}
+
+SHAP \cite{lundberg2017unified} has emerged as the dominant post-hoc explanation method for machine learning models, with over 30,000 citations. SHAP assigns each feature a contribution value based on cooperative game theory, satisfying three desirable axioms: local accuracy, missingness, and consistency. For tree-based models, TreeExplainer \cite{lundberg2020local} computes exact Shapley values in polynomial time, making SHAP both theoretically grounded and computationally tractable for ensemble models.
+
+Despite its theoretical elegance, SHAP's practical reliability has been questioned on several fronts. Huang and Marques-Silva~\cite{huang2024failings} demonstrated that Shapley values can fail to detect some forms of feature relevance. Krishna et al.~\cite{krishna2022disagreement} showed that post-hoc explanations including SHAP can disagree substantially across explanation methods. These concerns highlight the importance of systematically evaluating the conditions under which SHAP explanations remain trustworthy.
+
+\subsection{Reliability and Stability of XAI Methods}
+
+A growing body of work examines the stability and reliability of XAI methods under various perturbations.
+
+\subsubsection{SHAP stability under class imbalance}
+
+The intersection of class imbalance and XAI reliability is a nascent research area with only a handful of studies. Rai et al.~\cite{rai2025evaluating} conducted the most comprehensive study to date, evaluating SHAP, LIME, and PDP under seven imbalance ratios using clinical data from the Clinical Practice Research Datalink (CPRD). They found that feature importance rankings shifted substantially with increasing imbalance, particularly for SHAP. However, their study was limited to a single medical dataset and did not evaluate any mitigation strategies.
+
+Chen et al.~\cite{chen2024interpretable} observed that SHAP and LIME explanations became less consistent in imbalanced credit scoring datasets, though their primary focus was on classification performance rather than explanation quality. Ihalapathirana et al.~\cite{ihalapathirana2024influence} noted at ESANN 2024 that balanced-data models yielded higher mean absolute SHAP values and that the top-ranked feature remained stable while lower-ranked features fluctuated.
+
+Liu et al.~\cite{liu2022balanced} proposed BalanceSHAP, a method that balances the background and explanation data used in SHAP computation. While conceptually promising, this approach has not been independently validated and was developed for deep learning models using KernelExplainer, leaving its applicability to tree-based models with TreeExplainer unclear.
+
+\subsubsection{Resampling effects on feature importance}
+
+Several domain-specific studies have observed that resampling alters feature importance. In blockchain fraud detection, SMOTE was found to change the relative importance of transaction features \cite{alarab2022effect}. In cardiovascular disease prediction, data augmentation techniques modified the XGBoost feature hierarchy \cite{chang2025data}. However, none of these studies systematically compared multiple resampling strategies against a balanced baseline using controlled experimental designs.
+
+\subsubsection{SHAP stability more broadly}
+
+Beyond class imbalance, SHAP stability has been studied with respect to random seed variation, sample perturbation, and model retraining. Lin and Wang~\cite{lin2025shap} quantified how random initialization affects SHAP rankings in credit risk modeling. These findings suggest that SHAP instability is a multi-faceted problem, of which class imbalance is one important but under-studied dimension.
+
+\subsection{Research Gap}
+
+Table~\ref{tab:comparison} summarizes the positioning of this study relative to prior work.
+
+\begin{table}[htbp]
+\caption{Comparison with prior work}\label{tab:comparison}
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+& Rai & Chen & Liu & Ihalap. & \textbf{Ours} \\
+& (2025) & (2024) & (2022) & (2024) & \\
+\midrule
+Domains & 1 & 1 & 1 & 1 & \textbf{10} \\
+Models & 3 & 2 & 1 & 2 & \textbf{6} \\
+Imbalance ratios & 7 & 3 & 2 & 2 & \textbf{7} \\
+Eval.\ dimensions & 1 & 1 & 1 & 1 & \textbf{5} \\
+Resampling comp. & No & No & No & No & \textbf{Yes} \\
+Statistical tests & No & Lim. & No & No & \textbf{Yes} \\
+TreeExplainer & Part. & No & No & No & \textbf{Yes} \\
+Practical guide. & No & No & Part. & No & \textbf{Yes} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three specific gaps motivate this study:
+
+\begin{enumerate}
+\item \textbf{Horizontal gap:} Existing studies are confined to single domains (medicine or finance). No multi-domain benchmark study exists to establish the generalizability of SHAP instability under imbalance.
+\item \textbf{Vertical gap:} No study has systematically compared how different imbalance mitigation strategies (SMOTE, ADASYN, random undersampling, class weighting, hybrid methods) affect SHAP explanation fidelity. This is a critical practical question, as practitioners routinely apply these techniques without considering their impact on downstream explanations.
+\item \textbf{Methodological gap:} Existing evaluations rely on a single metric (typically rank correlation). A multi-dimensional assessment framework is needed to capture the different ways in which SHAP explanations can be distorted.
+\item \textbf{Practical guidance gap:} No prior study has translated empirical findings on SHAP instability under imbalance into actionable practitioner guidelines specifying which mitigation strategies to prefer or avoid and which explanation dimensions to trust.
+\end{enumerate}

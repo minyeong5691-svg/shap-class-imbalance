@@ -1,0 +1,206 @@
+\section{Results}\label{sec:results}
+
+This section presents the experimental results organized around the three research questions. The full experiment comprised 10 datasets, 6 models, 7 imbalance ratios, and 6 mitigation strategies, yielding 619 experimental observations. All statistical tests use a significance level of $\alpha = 0.05$ with Bonferroni correction for multiple comparisons where applicable.
+
+\subsection{Impact of Imbalance Ratio on SHAP Stability (RQ1)}
+
+\textbf{RQ1:} \textit{How does varying class imbalance ratio (1:1 to 1:100) affect the multi-dimensional stability of SHAP feature importance across diverse benchmark datasets?}
+
+\subsubsection{Overall degradation pattern}
+
+Table~\ref{tab:rq1} summarizes the five stability metrics across all imbalance ratios, aggregated over all datasets and models. All four positive metrics (rank stability, Top-K overlap, magnitude consistency, direction fidelity) exhibit an overall downward trend as the imbalance ratio increases, while value divergence increases correspondingly. The apparent increase in rank stability from 1:10 ($0.810$, $n = 53$) to 1:20 ($0.849$, $n = 35$) reflects a survivorship effect: extreme ratios are achievable only for larger datasets, which are inherently more stable.
+
+\begin{table}[htbp]
+\caption{Five-dimensional SHAP stability by imbalance ratio}\label{tab:rq1}
+\centering
+\small
+\begin{tabular}{lcccccc}
+\toprule
+Ratio & Rank Stab. & Top-K & Mag.\ Con. & Dir.\ Fid. & Val.\ Div. & $n$ \\
+\midrule
+1:1  & 1.000 (0.000) & 1.000 (0.000) & 1.000 (0.000) & 1.000 (0.000) & 0.000 (0.000) & 59 \\
+1:2  & 0.856 (0.178) & 0.681 (0.258) & 0.931 (0.111) & 0.506 (0.176) & 0.166 (0.080) & 59 \\
+1:5  & 0.832 (0.173) & 0.647 (0.265) & 0.910 (0.112) & 0.498 (0.169) & 0.157 (0.085) & 59 \\
+1:10 & 0.807 (0.166) & 0.624 (0.246) & 0.920 (0.071) & 0.479 (0.164) & 0.164 (0.076) & 53 \\
+1:20 & 0.841 (0.113) & 0.623 (0.231) & 0.916 (0.067) & 0.514 (0.151) & 0.183 (0.073) & 35 \\
+1:50 & 0.770 (0.140) & 0.561 (0.199) & 0.870 (0.095) & 0.467 (0.171) & 0.229 (0.086) & 35 \\
+1:100& 0.674 (0.156) & 0.522 (0.188) & 0.867 (0.096) & 0.476 (0.154) & 0.265 (0.101) & 24 \\
+\bottomrule
+\multicolumn{7}{l}{\footnotesize Values: mean (SD). $n$ = number of dataset--model combinations at each ratio.}
+\end{tabular}
+\end{table}
+
+Wilcoxon signed-rank tests confirmed that all imbalance ratios produced statistically significant degradation compared to the balanced baseline ($p < 0.001$ for all ratios). Effect sizes (Cohen's $d$ of paired differences) ranged from $0.813$ at 1:2 to $2.134$ at 1:100, indicating large to very large effects.
+
+Fig.~\ref{fig:degradation} visualizes these degradation curves for all five metrics. Two patterns are notable. First, rank stability exhibited a gradual, approximately monotonic decline from 1.000 to 0.674. Second, direction fidelity dropped precipitously from 1.000 to approximately 0.510 at even the mildest imbalance (1:2), suggesting that the sign of mean SHAP values is particularly fragile under distributional shifts.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Fig1.pdf}
+\caption{Five-dimensional SHAP stability degradation as a function of class imbalance ratio. Error bars indicate standard deviation across all dataset--model combinations}\label{fig:degradation}
+\end{figure}
+
+\subsubsection{Model-level analysis}
+
+Fig.~\ref{fig:model_heatmap} presents the rank stability heatmap by model and imbalance ratio. The models exhibited distinct sensitivity profiles:
+
+\begin{itemize}
+\item \textbf{Most robust:} XGBoost maintained the highest rank stability at extreme imbalance (0.782 at 1:100), followed by Random Forest (0.730 at 1:100). Their ensemble averaging mechanism appears to buffer SHAP explanations against distributional changes.
+\item \textbf{Moderately robust:} LightGBM (0.662 at 1:100) and Decision Tree (0.708) showed intermediate sensitivity. Decision Tree displayed an irregular degradation pattern (0.731 at 1:2, 0.857 at 1:20), likely attributable to the inherent instability of single-tree models across different random samples.
+\item \textbf{Least robust:} Logistic Regression declined to 0.610, consistent with its direct dependence on the marginal distribution of features conditioned on the target. CatBoost showed the steepest degradation (0.552 at 1:100), possibly due to its ordered boosting algorithm being more sensitive to class distribution shifts.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{Fig2.pdf}
+\caption{Rank stability by model and imbalance ratio}\label{fig:model_heatmap}
+\end{figure}
+
+\subsubsection{Dataset-level analysis}
+
+Fig.~\ref{fig:dataset_heatmap} presents the rank stability heatmap by dataset. Notable patterns include:
+
+\begin{itemize}
+\item \textbf{Large datasets} (Adult, Bank Marketing, Electricity, Phishing) maintained higher stability across extreme ratios, with rank stability at 1:100 ranging from 0.616 (Electricity) to 0.737 (Bank Marketing). Larger sample sizes provide more stable SHAP estimates even under severe imbalance.
+\item \textbf{Small datasets} (Breast Cancer, German Credit, Pima Diabetes) could not achieve ratios beyond 1:5 to 1:10 due to minimum minority sample constraints, but showed moderate degradation within their achievable range.
+\item \textbf{Oil Spill} exhibited the most severe degradation (0.482 at ratios 1:2 through 1:10), likely attributable to its small size ($N = 937$), high dimensionality (49 features), and naturally extreme imbalance (native ratio 1:21.9).
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{Fig3.pdf}
+\caption{Rank stability by dataset and imbalance ratio}\label{fig:dataset_heatmap}
+\end{figure}
+
+A leave-one-dataset-out sensitivity analysis confirmed robustness: rank stability at 1:100 ranged from 0.653 to 0.693 across all exclusions, confirming that no single dataset drives the overall findings.
+
+\subsubsection{Interaction between imbalance and classification performance}
+
+As expected, classification performance (F1 score) declined with increasing imbalance, dropping from a mean of 0.855 at 1:1 to 0.346 at 1:100. However, SHAP stability degradation was not fully explained by performance degradation: some models maintained high classification accuracy at extreme ratios (e.g., XGBoost achieved 0.992 accuracy at 1:100 on the Adult dataset) while still exhibiting substantial SHAP distortion (rank stability $= 0.767$), suggesting that SHAP instability is a distinct phenomenon from performance degradation.
+
+\subsection{Effect of Mitigation Strategies on SHAP Fidelity (RQ2)}
+
+\textbf{RQ2:} \textit{To what extent do different resampling strategies restore or further distort SHAP explanation fidelity compared to balanced baselines?}
+
+\subsubsection{Overall mitigation effectiveness}
+
+Table~\ref{tab:rq2} reports the rank stability achieved by each mitigation strategy, applied at the most extreme achievable imbalance ratio for each dataset--model combination.
+
+\begin{table}[htbp]
+\caption{Rank stability by mitigation strategy}\label{tab:rq2}
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+Strategy & Rank Stab. & Top-K & Mag.\ Con. & $\Delta$ \\
+\midrule
+No mitigation & 0.693 (0.173) & 0.559 (0.244) & 0.883 (0.117) & --- \\
+Class Weight  & 0.710 (0.179) & 0.534 (0.224) & 0.874 (0.136) & $+0.018$ \\
+SMOTE+ENN     & 0.660 (0.183) & 0.542 (0.216) & 0.848 (0.162) & $-0.032$ \\
+SMOTE         & 0.631 (0.213) & 0.530 (0.217) & 0.859 (0.134) & $-0.061$ \\
+ADASYN        & 0.629 (0.210) & 0.534 (0.217) & 0.862 (0.124) & $-0.064$ \\
+Random US     & 0.602 (0.222) & 0.517 (0.214) & 0.821 (0.203) & $-0.090$ \\
+\bottomrule
+\multicolumn{5}{l}{\footnotesize Values: mean (SD). $\Delta$ = difference vs.\ no-mitigation baseline.}
+\end{tabular}
+\end{table}
+
+\textbf{Key finding:} Contrary to expectations, most mitigation strategies \textit{worsened} SHAP stability compared to no intervention. Class weighting produced a marginal improvement of only $+0.018$ in rank stability and outperformed no intervention in only 46\% of cases---effectively indistinguishable from no effect. Meanwhile, SMOTE, ADASYN, and random undersampling actively degraded stability in 56--68\% of cases (mean degradation: $-0.061$, $-0.064$, and $-0.092$, respectively). In practical terms, at Top-K overlap level, no mitigation preserved approximately 3.3 out of 5 top features, and class weighting improved this to only 3.5---a difference of 0.2 features. This indicates that no tested mitigation strategy can meaningfully restore SHAP explanation fidelity once class imbalance has altered the model's learned feature relationships.
+
+\subsubsection{Statistical comparison of strategies}
+
+A Friedman test across the five strategies yielded a significant result ($\chi^2 = 29.65$, $p = 5.77 \times 10^{-6}$, $n = 59$), confirming that the strategies differ in their impact on SHAP stability. Pairwise Wilcoxon signed-rank tests with Bonferroni correction revealed the following significant differences:
+
+\begin{itemize}
+\item Class weight vs.\ ADASYN: $p = 0.0004$ (***)
+\item Class weight vs.\ random undersampling: $p < 0.0001$ (***)
+\item Class weight vs.\ SMOTE: $p = 0.0015$ (**)
+\end{itemize}
+
+No significant differences were found among SMOTE, ADASYN, and random undersampling ($p > 0.05$ after correction), nor between class weight and SMOTE+ENN ($p = 0.068$).
+
+\subsubsection{Model-specific strategy effects}
+
+Fig.~\ref{fig:mitigation} presents the overall rank stability by mitigation strategy and the strategy--model interactions. Two interaction patterns emerge:
+
+\begin{itemize}
+\item \textbf{Random Forest} benefited most from class weighting (0.803) and was least affected by oversampling strategies (SMOTE: 0.752, ADASYN: 0.740).
+\item \textbf{Decision Tree} was most severely destabilized by all mitigation strategies, with random undersampling reducing rank stability to 0.408. Single-tree models are inherently sensitive to changes in the training distribution.
+\item \textbf{XGBoost} and \textbf{CatBoost} showed moderate sensitivity, with class weighting consistently outperforming oversampling approaches.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Fig4.pdf}
+\caption{(a) Overall rank stability by mitigation strategy. The dashed red line indicates no-mitigation baseline. (b) Rank stability by strategy and model}\label{fig:mitigation}
+\end{figure}
+
+\subsubsection{Why oversampling destabilizes SHAP}
+
+The degradation caused by SMOTE, ADASYN, and SMOTE+ENN can be attributed to the synthetic samples they introduce. These samples alter the feature space geometry, creating new data points that shift the conditional distributions used by TreeExplainer to estimate marginal contributions. Specifically:
+
+\begin{enumerate}
+\item SMOTE generates interpolated samples between minority class neighbors, potentially introducing feature correlations not present in the original data.
+\item This altered correlation structure changes the background distribution against which SHAP values are computed.
+\item Class weighting, by contrast, preserves the original data distribution and only modifies the loss function, leaving the feature space geometry intact.
+\end{enumerate}
+
+\subsection{Sensitivity Analysis of Explanation Dimensions (RQ3)}
+
+\textbf{RQ3:} \textit{Which SHAP explanation dimensions are most and least robust to class imbalance, and do these patterns generalize across model types and datasets?}
+
+\subsubsection{Metric sensitivity ranking}
+
+Fig.~\ref{fig:sensitivity} presents two measures of metric sensitivity: the absolute degradation rate (slope of metric vs.\ log-ratio) and the coefficient of variation (CV; standard deviation divided by the mean) across all imbalanced conditions. Table~\ref{tab:sensitivity} summarizes the sensitivity ranking.
+
+\begin{table}[htbp]
+\caption{Metric sensitivity ranking}\label{tab:sensitivity}
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+Metric & Deg.\ Rate & CV & Sensitivity \\
+\midrule
+Direction Fidelity    & 0.184 & 0.335 & Highest \\
+Top-K Overlap         & 0.198 & 0.378 & High \\
+Rank Stability        & 0.137 & 0.206 & Moderate \\
+Value Divergence      & 0.113 & 0.487 & Moderate \\
+Magnitude Consistency & 0.062 & 0.107 & Lowest \\
+\bottomrule
+\multicolumn{4}{l}{\footnotesize Deg.\ Rate: absolute slope of linear regression on log-transformed ratios.}\\
+\multicolumn{4}{l}{\footnotesize CV: coefficient of variation across all imbalanced conditions (ratio $> 1\!:\!1$).}
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Fig5.pdf}
+\caption{(a) Metric degradation rate (absolute slope vs.\ log ratio). (b) Coefficient of variation across all imbalanced conditions}\label{fig:sensitivity}
+\end{figure}
+
+\subsubsection{Direction fidelity: sensitivity and interpretation caveats}
+
+Direction fidelity (sign agreement rate of mean SHAP values) dropped from 1.000 to 0.510 at the mildest imbalance ratio (1:2). However, this metric requires careful interpretation. Features with near-zero mean SHAP values are inherently susceptible to sign flips from minor perturbations, regardless of class imbalance. The near-random agreement rate (approximately 0.50) likely reflects the dominance of low-importance features whose mean SHAP values hover near zero.
+
+For high-importance features (Top-5 by mean $|\text{SHAP}|$), directional agreement is substantially higher, as the Top-K overlap metric (0.707 at 1:2) indirectly confirms. This suggests that directional instability is concentrated among features with negligible contributions, while the most influential features maintain more consistent directional behavior.
+
+Nonetheless, practitioners should exercise caution when interpreting the \textit{direction} of SHAP values for features with small absolute contributions, particularly under imbalanced conditions.
+
+\subsubsection{Magnitude consistency: the most robust dimension}
+
+Magnitude consistency (cosine similarity) remained above 0.867 even at 1:100 imbalance, suggesting that while the \textit{ranking} of features may change, the relative \textit{proportions} of feature importance are largely preserved. This indicates that SHAP explanations retain their overall ``shape'' even when individual feature rankings shift.
+
+\subsubsection{Generalizability across model types}
+
+The sensitivity ordering (direction fidelity $>$ Top-K overlap $>$ rank stability $>$ magnitude consistency) was consistent across all six model architectures, though the absolute degradation magnitudes varied. Tree-based ensemble models (Random Forest, XGBoost) showed uniformly lower sensitivity across all dimensions compared to single models (Decision Tree, Logistic Regression). This consistency supports the generalizability of the proposed five-dimensional evaluation framework.
+
+\subsection{Summary of Key Findings}
+
+\begin{enumerate}
+\item \textbf{Class imbalance systematically alters SHAP explanations} across all five evaluation dimensions, with statistically significant divergence from balanced references beginning at ratios as mild as 1:2 (Wilcoxon $p < 0.001$, Cohen's $d = 0.813$).
+\item \textbf{No mitigation strategy restores SHAP stability; resampling actively worsens it.} SMOTE, ADASYN, and random undersampling all reduced rank stability compared to no intervention (mean: $-0.061$ to $-0.092$, worse in 56--68\% of cases). Class weighting was the only strategy that did not actively degrade stability, but its improvement ($+0.018$, effective in only 46\% of cases) is practically negligible.
+\item \textbf{Explanation dimensions differ in sensitivity.} Direction fidelity shows the most immediate change, though this is partly driven by near-zero SHAP values. Magnitude consistency is the most preserved dimension (cosine similarity $> 0.86$ at 1:100).
+\item \textbf{Ensemble models provide more stable explanations} under imbalance. XGBoost (0.782 at 1:100) and Random Forest (0.730) outperformed LightGBM (0.662), Logistic Regression (0.610), and CatBoost (0.552).
+\item \textbf{Dataset size moderates the effect.} Larger datasets maintain higher SHAP stability under extreme imbalance, while small, high-dimensional datasets (e.g., Oil Spill) are most severely affected.
+\item \textbf{Results are robust to dataset exclusion.} A leave-one-dataset-out sensitivity analysis showed that rank stability at 1:100 ranged from 0.653 to 0.693 across all exclusions, confirming that no single dataset drives the overall findings.
+\end{enumerate}

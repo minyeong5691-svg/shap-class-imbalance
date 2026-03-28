@@ -1,0 +1,255 @@
+\section{Methodology}\label{sec:methods}
+
+\subsection{Experimental Design Overview}
+
+This study employs a controlled experimental design to systematically investigate how class imbalance affects the reliability of SHAP (SHapley Additive exPlanations) feature importance explanations. The experimental framework consists of three interconnected components: (1) controlled manipulation of class imbalance ratios across diverse benchmark datasets, (2) comparison of SHAP explanations under different imbalance conditions and mitigation strategies, and (3) quantitative evaluation using a multi-dimensional stability assessment framework.
+
+Three assumptions underlie the experimental design:
+
+\textbf{A1.} SHAP explanations derived from balanced data serve as a reference condition against which sensitivity to class imbalance is measured. This reference is not claimed to represent the ``true'' feature importance but provides a standardized comparison point.
+
+\textbf{A2.} Changes in SHAP explanations under different class ratios reflect how models learn different feature relationships from different class distributions. These changes are mediated by the model, not by SHAP computation itself.
+
+\textbf{A3.} TreeExplainer provides exact Shapley values for tree-based models, eliminating approximation error as a confounding factor.
+
+The experimental pipeline proceeds as follows. For each dataset $d \in D$ (10 datasets), each imbalance ratio $r \in R = \{1\!:\!1,\; 1\!:\!2,\; 1\!:\!5,\; 1\!:\!10,\; 1\!:\!20,\; 1\!:\!50,\; 1\!:\!100\}$, and each model $m \in M$ (6 models): (i) apply imbalance ratio $r$ to dataset $d$; (ii) train model $m$ on the imbalanced training set; (iii) extract SHAP values using TreeExplainer or LinearExplainer; (iv) compute five stability metrics against the balanced baseline. For the mitigation analysis (RQ2), each strategy $s \in S$ (6 strategies) is additionally applied to the imbalanced training set before model training.
+
+\subsection{Datasets}
+
+Ten publicly available benchmark datasets were selected to ensure diversity in domain, scale, dimensionality, and native class distribution (Table~\ref{tab:datasets}).
+
+\textbf{Selection criteria:}
+\begin{itemize}
+\item (C1) Publicly available from UCI ML Repository or OpenML for reproducibility
+\item (C2) Binary classification task
+\item (C3) Sample size $N > 500$ to ensure SHAP stability at extreme imbalance ratios
+\item (C4) Feature count between 8 and 60 to remain computationally tractable
+\item (C5) Diversity in domain (healthcare, finance, marketing, cybersecurity, energy, environment)
+\item (C6) Diversity in native class balance (from near-balanced to naturally imbalanced)
+\end{itemize}
+
+\begin{table}[htbp]
+\caption{Dataset characteristics}\label{tab:datasets}
+\centering
+\footnotesize
+\begin{tabular}{@{}clclrrll@{}}
+\toprule
+\# & Dataset & Source & \multicolumn{1}{c}{$N$} & \multicolumn{1}{c}{Feat.} & \multicolumn{1}{c}{Ratio} & Domain \\
+\midrule
+1  & Breast Cancer  & sklearn & 569    & 30 & 1:1.7  & Healthcare \\
+2  & Adult Income   & OpenML  & 48{,}842  & 14 & 1:3.2  & Social \\
+3  & German Credit  & OpenML  & 1{,}000   & 20 & 1:2.3  & Finance \\
+4  & Bank Marketing & OpenML  & 45{,}211  & 16 & 1:7.5  & Marketing \\
+5  & Pima Diabetes  & OpenML  & 768    &  8 & 1:1.9  & Healthcare \\
+6  & SpamBase       & OpenML  & 4{,}601   & 57 & 1:1.5  & Cybersecurity \\
+7  & Electricity    & OpenML  & 45{,}312  &  8 & 1:1.4  & Energy \\
+8  & Phishing       & OpenML  & 11{,}055  & 30 & 1:1.3  & Web Security \\
+9  & Thyroid        & OpenML  & 3{,}772   & 29 & 1:15.3 & Healthcare \\
+10 & Oil Spill      & OpenML  & 937    & 49 & 1:21.9 & Environment \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Class Imbalance Manipulation}
+
+To isolate the effect of class imbalance on SHAP explanations, the minority-to-majority class ratio was systematically varied across-to-majority class ratio across seven levels: 1:1, 1:2, 1:5, 1:10, 1:20, 1:50, and 1:100.
+
+\textbf{Balanced baseline construction.} For datasets with native imbalance ratio less than or equal to 1:2, the original data served as the approximate balanced baseline. For datasets with greater native imbalance, random undersampling of the majority class was applied to create a 1:1 baseline. To mitigate information loss from undersampling, the undersampling process was repeated with 5 different random seeds and averaged the resulting SHAP values.
+
+\textbf{Imbalance induction.} Starting from the balanced baseline, minority class instances were progressively removed through stratified random sampling to achieve each target ratio, while keeping the majority class fixed. This ensured that changes in SHAP values could be attributed to class ratio changes rather than changes in majority class composition.
+
+\textbf{Constraints:}
+\begin{itemize}
+\item Minimum minority class size was set to 50 instances to ensure model trainability.
+\item If a dataset could not achieve a target ratio (e.g., 1:100 requires $N_{\text{minority}} \geq 50$, thus $N_{\text{majority}} \geq 5{,}000$), that ratio was excluded for that dataset.
+\item All manipulations preserved the original feature distributions within each class.
+\end{itemize}
+
+\subsection{Machine Learning Models}
+
+Six classification models spanning different algorithmic families were employed to assess whether SHAP distortion patterns are model-dependent or model-agnostic (Table~\ref{tab:models}).
+
+\begin{table}[htbp]
+\caption{ML models and configuration}\label{tab:models}
+\centering
+\small
+\begin{tabular}{lllll}
+\toprule
+Model & Family & Role & SHAP Explainer \\
+\midrule
+XGBoost            & Boosting    & Primary    & TreeExplainer \\
+LightGBM           & Boosting    & Primary    & TreeExplainer \\
+Random Forest      & Bagging     & Primary    & TreeExplainer \\
+CatBoost           & Boosting    & Comparison & TreeExplainer \\
+Logistic Regression & Linear     & Baseline   & LinearExplainer \\
+Decision Tree      & Single Tree & Baseline   & TreeExplainer \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Model selection rationale:}
+\begin{itemize}
+\item Tree-based ensemble models (XGBoost, LightGBM, RF, CatBoost) represent the state-of-the-art for tabular data classification and support exact SHAP computation via TreeExplainer.
+\item Logistic Regression serves as a linear baseline, enabling comparison between linear and nonlinear model explanations under imbalance.
+\item Decision Tree serves as an inherently interpretable baseline, allowing comparison between post-hoc explanations (SHAP) and intrinsic interpretability.
+\end{itemize}
+
+\textbf{Hyperparameter tuning.} To isolate the effect of class imbalance from model architecture changes, hyperparameters were tuned once on the balanced reference condition (1:1 ratio) using randomized search with 20 iterations and 3-fold stratified cross-validation. The tuned hyperparameters were then frozen and reused across all imbalance ratios and mitigation strategies. This design ensures that observed SHAP divergence is attributable to class distribution changes, not to differences in model configuration. The search space is detailed in Table~\ref{tab:hyperparams}.
+
+\begin{table}[htbp]
+\caption{Hyperparameter search space}\label{tab:hyperparams}
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+Model & Parameter & Search Range \\
+\midrule
+XGBoost  & n\_estimators  & [100, 300, 500] \\
+         & max\_depth     & [3, 5, 7] \\
+         & learning\_rate & [0.01, 0.05, 0.1] \\
+         & subsample      & [0.8, 1.0] \\
+\midrule
+LightGBM & n\_estimators  & [100, 300, 500] \\
+         & max\_depth     & [3, 5, 7, $-1$] \\
+         & learning\_rate & [0.01, 0.05, 0.1] \\
+         & num\_leaves    & [31, 63, 127] \\
+\midrule
+RF       & n\_estimators     & [100, 300, 500] \\
+         & max\_depth        & [5, 10, None] \\
+         & min\_samples\_split & [2, 5, 10] \\
+\midrule
+CatBoost & iterations     & [100, 300, 500] \\
+         & depth          & [4, 6, 8] \\
+         & learning\_rate & [0.01, 0.05, 0.1] \\
+\midrule
+LR       & C              & [0.01, 0.1, 1, 10, 100] \\
+         & penalty        & [$\ell_1$, $\ell_2$] \\
+\midrule
+DT       & max\_depth        & [3, 5, 7, 10, None] \\
+         & min\_samples\_split & [2, 5, 10] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Data splitting.} An 80:20 stratified train--test split was applied using a fixed random seed (seed $= 42$) across all experiments. The test set was held out exclusively for SHAP evaluation and was never used during training or hyperparameter tuning.
+
+\textbf{Preprocessing:}
+\begin{itemize}
+\item Numerical features: StandardScaler fitted on the training set only, then applied to the test set (tree-based models received unscaled data as they are scale-invariant).
+\item Categorical features: One-hot encoding for LR; native categorical handling for CatBoost and LightGBM; one-hot for XGBoost, RF, and DT.
+\item Missing values: Median imputation fitted on the training set only and applied to both training and test sets, preventing information leakage from the test set.
+\end{itemize}
+
+\subsection{SHAP Explanation Extraction}
+
+SHAP values were computed for all test set instances using the appropriate explainer for each model type:
+\begin{itemize}
+\item \textbf{TreeExplainer} for XGBoost, LightGBM, RF, CatBoost, and DT---providing exact Shapley values in polynomial time.
+\item \textbf{LinearExplainer} for Logistic Regression---providing exact Shapley values based on covariance structure.
+\end{itemize}
+
+\textbf{Configuration:}
+\begin{itemize}
+\item Background data: Full training set for TreeExplainer; training set correlation matrix for LinearExplainer.
+\item SHAP output: Raw SHAP values matrix ($N_{\text{test}} \times N_{\text{features}}$) for each model--dataset--ratio combination.
+\item Global feature importance: Computed as $\text{mean}(|\text{SHAP values}|)$ across all test instances.
+\end{itemize}
+
+\textbf{SHAP integrity checks:}
+\begin{itemize}
+\item Additivity verification: $\sum \text{SHAP values} + \text{expected\_value} \approx \text{model.predict}(X)$, with tolerance $< 10^{-6}$.
+\item Sign verification: Top-5 features manually checked against domain knowledge for directional consistency.
+\item All SHAP computations used fixed random seed (seed $= 42$) for reproducibility.
+\end{itemize}
+
+\subsection{Explanation Stability Evaluation Framework}
+
+To comprehensively assess how class imbalance affects SHAP explanations, a five-dimensional evaluation framework is proposed. Each metric captures a distinct aspect of explanation distortion relative to the balanced baseline.
+
+Let $\mathbf{s}_{\text{bal}}$ denote the global feature importance vector from the balanced baseline (1:1 ratio), and $\mathbf{s}_{\text{imb}}$ denote the vector from an imbalanced condition (Table~\ref{tab:metrics}).
+
+\begin{table}[htbp]
+\caption{Five-dimensional SHAP stability metrics}\label{tab:metrics}
+\centering
+\small
+\begin{tabular}{lllll}
+\toprule
+Dimension & Metric & Formula & Range & Ideal \\
+\midrule
+Rank Stability & Spearman's $\rho$ & $\rho(\text{rank}(\mathbf{s}_{\text{bal}}),\, \text{rank}(\mathbf{s}_{\text{imb}}))$ & $[-1,1]$ & 1 \\
+Top-K Overlap & Jaccard ($K{=}5$) & $|\text{Top5}_{\text{bal}} \cap \text{Top5}_{\text{imb}}| / |\text{Top5}_{\text{bal}} \cup \text{Top5}_{\text{imb}}|$ & $[0,1]$ & 1 \\
+Mag.\ Consist. & Cosine sim. & $\cos(\mathbf{s}_{\text{bal}},\, \mathbf{s}_{\text{imb}})$ & $[-1,1]$ & 1 \\
+Dir.\ Fidelity & Sign agreement & $\text{mean}(\text{sign}(s_{\text{bal},i}) = \text{sign}(s_{\text{imb},i}))$ & $[0,1]$ & 1 \\
+Val.\ Divergence & Norm.\ RMSD & $\text{RMSD}(\mathbf{s}_{\text{bal}},\, \mathbf{s}_{\text{imb}}) / \text{range}(\mathbf{s}_{\text{bal}})$ & $[0,\infty)$ & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Why five dimensions:} Prior studies \cite{chen2024interpretable,rai2025evaluating} evaluated SHAP stability using only rank correlation or visual inspection. However, rank preservation alone can mask magnitude distortions (e.g., top feature remains \#1 but its SHAP value halves), and magnitude metrics can miss rank reversals. The proposed five-dimensional framework captures complementary facets of explanation stability.
+
+\subsection{Imbalance Mitigation Strategies (RQ2)}
+
+To assess whether common imbalance mitigation techniques restore SHAP explanation fidelity, six strategies were applied to each imbalanced training set before model training (Table~\ref{tab:strategies}).
+
+\begin{table}[htbp]
+\caption{Imbalance mitigation strategies}\label{tab:strategies}
+\centering
+\small
+\begin{tabular}{llll}
+\toprule
+Strategy & Type & Implementation & Key Parameter \\
+\midrule
+SMOTE           & Oversampling   & imbalanced-learn & $k_{\text{neighbors}} = 5$ \\
+ADASYN          & Adaptive over. & imbalanced-learn & $n_{\text{neighbors}} = 5$ \\
+Random US       & Undersampling  & imbalanced-learn & replacement $=$ False \\
+Class Weight    & Cost-sensitive & sklearn          & \texttt{balanced} \\
+SMOTE + ENN (Edited Nearest Neighbors) & Hybrid & imbalanced-learn & SMOTE $k{=}5$, ENN $n{=}3$ \\
+No Mitigation   & Control        & ---              & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Application protocol:}
+\begin{itemize}
+\item All resampling techniques were applied exclusively to the training set after the train--test split, preventing data leakage into the test set.
+\item SHAP values were extracted from the test set (identical across all strategies for a given dataset--ratio pair).
+\item The balanced baseline (1:1 ratio, no mitigation) served as the reference condition.
+\end{itemize}
+
+\textbf{Evaluation.} For each mitigation strategy, the five stability metrics were computed relative to the balanced baseline. This enabled a direct comparison of which strategy most effectively restores SHAP explanation fidelity.
+
+\subsection{Scope and Limitations of XAI Method Coverage}
+
+This study focuses exclusively on SHAP (TreeExplainer for tree-based models, LinearExplainer for logistic regression) to provide exact Shapley values without approximation error. A comparison with alternative XAI methods (LIME, Permutation Importance) across imbalance conditions is an important direction for future work that would assess whether the observed sensitivity patterns are SHAP-specific or generalizable to other explanation methods.
+
+\subsection{Statistical Analysis}
+
+\textbf{Within-dataset analysis.} For each dataset, the relationship between imbalance ratio and each stability metric was assessed using:
+\begin{itemize}
+\item Spearman rank correlation between $\log(\text{imbalance ratio})$ and each metric.
+\item Paired Wilcoxon signed-rank tests comparing stability metrics at each ratio against the balanced reference (1:1 ratio).
+\end{itemize}
+
+\textbf{Across-dataset analysis.} To identify generalizable patterns, results were aggregated across all 10 datasets:
+\begin{itemize}
+\item Mean and standard deviation of each metric at each ratio.
+\item Friedman test followed by post-hoc Nemenyi test to compare mitigation strategies across datasets.
+\item Cohen's $d$ effect sizes for pairwise strategy comparisons.
+\end{itemize}
+
+\textbf{Multiple comparison correction.} Bonferroni correction was applied to all pairwise comparisons. Significance threshold was set at $\alpha = 0.05$.
+
+\textbf{Sensitivity analysis:}
+\begin{itemize}
+\item Impact of undersampling seed on balanced baseline SHAP (5 seeds).
+\item Impact of train--test split seed on SHAP values (fixed seed $= 42$).
+\item Robustness of findings to dataset exclusion (leave-one-dataset-out).
+\end{itemize}
+
+\subsection{Reproducibility}
+
+All experiments were implemented in Python 3.10+ using: scikit-learn $\geq$ 1.3, xgboost $\geq$ 2.0, lightgbm $\geq$ 4.0, catboost $\geq$ 1.2, shap $\geq$ 0.43, imbalanced-learn $\geq$ 0.11, scipy $\geq$ 1.11, numpy $\geq$ 1.24, and pandas $\geq$ 2.0. Random seeds were fixed at 42 for all stochastic operations (data splitting, model training, SHAP background sampling). The complete source code is publicly available at \url{https://github.com/minyeong5691-svg/shap-class-imbalance}.
+
+All experiments were conducted on a system equipped with an Intel Core i9-14900HX (32 threads), 32~GB RAM, and NVIDIA RTX 4070 Laptop GPU (8~GB VRAM), running Windows 11 Pro.
+
+\textbf{Use of AI tools:} An AI-based large language model (Claude, Anthropic) was used to assist with manuscript drafting, code debugging, and literature search. All AI-generated content was critically reviewed, verified, and revised by the author. The author assumes full responsibility for the accuracy and integrity of all results, analyses, and interpretations presented in this manuscript.

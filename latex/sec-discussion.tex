@@ -1,0 +1,106 @@
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Key Findings and Their Implications}
+
+This study provides, to the best of the author's knowledge, the first systematic, multi-domain empirical investigation of how class imbalance affects SHAP explanation stability, evaluated across five complementary dimensions. Three principal findings emerge that carry both theoretical and practical significance.
+
+\subsubsection{Class imbalance systematically alters model-learned feature relationships}
+
+The results show that SHAP explanations are sensitive to changes in class distribution. Because SHAP values are conditional on the model, and different class distributions produce different models, the observed divergence reflects how imbalance alters the feature relationships that models learn. The effect is statistically significant at every imbalance ratio tested (Wilcoxon $p < 0.001$ for all ratios vs.\ balanced reference), with effect sizes increasing from Cohen's $d = 0.813$ at 1:2 to $d = 2.134$ at 1:100.
+
+An important distinction is necessary: SHAP (via TreeExplainer) computes exact Shapley values and is not itself ``unreliable.'' Rather, SHAP faithfully reveals that models trained on imbalanced data learn different feature attributions than models trained on balanced data. This is a property of the model, not a flaw of the explanation method. However, the practical consequence is the same: practitioners who train models on imbalanced data and interpret SHAP values may draw different conclusions than they would from balanced-data models, without awareness of this sensitivity.
+
+\subsubsection{Resampling techniques destabilize rather than restore explanations}
+
+Perhaps the most counterintuitive finding is that standard imbalance mitigation techniques---which are widely recommended for improving classification performance---actually worsen SHAP stability in most cases. SMOTE, ADASYN, and random undersampling all produced lower rank stability than leaving the imbalanced data untreated (mean degradation: $-0.061$, $-0.064$, and $-0.092$, respectively).
+
+This result can be understood through the lens of how SHAP values are computed. TreeExplainer estimates feature contributions by traversing decision trees and computing conditional expectations over the training distribution. When oversampling introduces synthetic samples, it alters the feature correlation structure and the conditional distributions that SHAP relies upon. The synthetic samples created by SMOTE (linear interpolations between minority neighbors) may introduce spurious feature relationships that propagate through the SHAP computation.
+
+Random undersampling produces the worst SHAP distortion ($-0.092$) despite preserving the original feature distribution, because the severe reduction in training samples (to match the minority class size) increases model variance, which in turn increases SHAP instability.
+
+Only class weighting---which modifies the loss function without altering the data distribution---produced a marginal improvement ($+0.018$). This suggests that practitioners should prefer cost-sensitive learning over data-level resampling when SHAP-based explanations are a requirement.
+
+\subsubsection{Explanation dimensions differ in vulnerability}
+
+The five-dimensional evaluation framework revealed that SHAP explanation components are not equally vulnerable to imbalance. Direction fidelity (sign agreement) dropped to approximately 0.51 at the mildest imbalance ratio (1:2), while magnitude consistency (cosine similarity) remained above 0.86 even at 1:100. This differential vulnerability has direct practical consequences:
+
+\begin{itemize}
+\item \textbf{High-risk interpretation:} Stating that ``feature X pushes predictions toward the positive class'' (a directional claim) is unreliable under imbalance.
+\item \textbf{Lower-risk interpretation:} Stating that ``feature X is the most important contributor'' (a magnitude-based ranking claim) is more robust, though still degraded.
+\end{itemize}
+
+\subsubsection{On the choice of balanced data as reference condition}
+
+A fundamental methodological question concerns whether balanced data is an appropriate reference. In naturally imbalanced domains (e.g., fraud detection at 1:100), the imbalanced distribution \textit{is} the true data-generating process, and a model trained on this distribution arguably captures feature relationships more faithfully than one trained on an artificially balanced subset.
+
+This tension is acknowledged explicitly. This study does not claim that balanced-data SHAP values represent the ``true'' or ``correct'' feature importance. Rather, the balanced condition serves as a \textit{standardized reference point} that enables controlled measurement of how sensitive SHAP explanations are to distributional shifts. The key insight is not ``imbalanced SHAP is wrong,'' but rather ``SHAP explanations change substantially when class distributions change, and practitioners should be aware of this sensitivity.''
+
+This framing aligns with how stability is assessed in other domains: a measurement instrument's sensitivity to environmental conditions (e.g., temperature) is evaluated by varying the condition and measuring the output change, without claiming that any particular temperature is ``correct.'' Similarly, this study measures SHAP's sensitivity to class distribution without privileging any particular distribution as ground truth.
+
+It is further acknowledged that in naturally imbalanced domains, a model trained on balanced data would not be deployed in production because it would not reflect the true prior probabilities. The balanced reference in this study is not intended as a practical deployment recommendation, but as an experimental control that enables quantification of distributional sensitivity. The practical takeaway is not ``use balanced data,'' but rather ``be aware that your SHAP explanations would look substantially different under a different class distribution.''
+
+The practical consequence remains the same regardless of which distribution is deemed ``correct'': if SHAP explanations differ substantially between balanced and imbalanced conditions, then the explanations are distribution-dependent, and practitioners cannot assume that their conclusions will hold under a different class distribution.
+
+Finally, an important caveat applies to all SHAP-based findings: SHAP values capture statistical associations between features and model predictions, not causal relationships. The feature attributions reported in this study reflect how models use features for prediction, not whether features causally influence the outcome. This distinction is particularly relevant when SHAP explanations are used to inform domain-specific decisions (e.g., clinical interventions, credit policy changes).
+
+\subsection{Comparison with Prior Work}
+
+\subsubsection{Alignment with prior observations}
+
+The finding that class imbalance degrades SHAP explanations aligns with the limited prior literature. Rai et al.~\cite{rai2025evaluating} reported that SHAP feature importance rankings shifted under different imbalance conditions in clinical data, though their study was limited to a single medical dataset and did not quantify the effect size. Chen et al.~\cite{chen2024interpretable} observed similar ranking instability in credit scoring contexts. This study extends these observations across 10 datasets, 6 models, and 5 evaluation dimensions, providing substantially stronger evidence for the generalizability of this phenomenon.
+
+\subsubsection{Contributions beyond prior work}
+
+Three aspects of the present results go beyond what was previously known:
+
+\begin{enumerate}
+\item \textbf{Resampling worsens SHAP stability.} No prior study has systematically compared the effect of resampling strategies on SHAP explanations. The indirect observations from domain-specific studies (e.g., blockchain fraud detection, cardiovascular disease prediction) hinted that resampling alters feature importance, but the controlled comparison across 6 strategies, 6 models, and 10 datasets provides the first rigorous evidence, to date, that oversampling is counterproductive for explanation fidelity.
+\item \textbf{Differential dimension vulnerability.} Prior studies evaluated only rank correlation or feature overlap. The proposed five-dimensional framework reveals that direction fidelity is the most fragile dimension---a finding with direct practical implications that was previously unknown.
+\item \textbf{Model-type moderation.} The results show that ensemble models (XGBoost, Random Forest) provide substantially more stable explanations under imbalance than single models (Decision Tree, Logistic Regression) or other boosting methods (CatBoost, LightGBM), a pattern consistent across all 10 datasets.
+\end{enumerate}
+
+\subsubsection{Relation to BalanceSHAP}
+
+Liu et al.~\cite{liu2022balanced} proposed BalanceSHAP, which balances the background and explanation data used in SHAP computation. The present results complement this approach: while BalanceSHAP addresses the SHAP computation stage, the present findings demonstrate that the model training stage (specifically, the choice of imbalance mitigation strategy) also significantly affects explanation quality. A complete solution may require addressing both stages.
+
+\subsection{Practical Guidelines}
+
+Based on the empirical results, the following guidelines are proposed for practitioners who need reliable SHAP explanations from imbalanced datasets:
+
+\begin{enumerate}
+\item \textbf{No mitigation strategy meaningfully restores SHAP stability; class weighting is the least harmful option.} The results show that class weighting improves rank stability by only $+0.018$ over no intervention and outperforms it in only 46\% of cases---essentially equivalent to no improvement. However, SMOTE, ADASYN, and random undersampling actively \textit{worsen} SHAP stability in 56--68\% of cases. Therefore, when SHAP-based explanations are required, practitioners should avoid data-level resampling entirely. If imbalance mitigation is necessary for classification performance, class weighting (\texttt{class\_weight = `balanced'}) is the least disruptive option, as it modifies the loss function without altering the data distribution.
+\item \textbf{Trust magnitude rankings more than directional claims.} Under imbalance, statements about which features are most important (magnitude-based) are more reliable than statements about the direction of feature effects (sign-based). Practitioners should avoid interpreting SHAP value signs when the imbalance ratio exceeds 1:2.
+\item \textbf{Use ensemble models for more stable explanations.} XGBoost (0.782 at 1:100) and Random Forest (0.730) provide the most stable SHAP explanations under imbalance. When explanation stability is critical (e.g., regulatory compliance, clinical decision support), prefer ensemble models over single models or linear models.
+\item \textbf{Report the imbalance ratio alongside SHAP explanations.} Given the systematic relationship between imbalance ratio and explanation quality, SHAP-based analyses should report the class distribution as contextual information to allow readers to assess the potential distortion.
+\item \textbf{Report SHAP sensitivity to class distribution.} When feasible, compute SHAP explanations under multiple class distributions (e.g., original vs.\ class-weighted) and report the degree of agreement. This provides a sensitivity bound that helps readers assess the robustness of feature attribution claims.
+\end{enumerate}
+
+\subsection{Limitations and Future Work}
+
+\subsubsection{Limitations}
+
+This study has several limitations that should be considered when interpreting the results:
+
+\begin{enumerate}
+\item \textbf{Tabular data only.} All experiments used structured tabular datasets. The findings may not directly generalize to image, text, or time-series data, where different SHAP approximation methods (e.g., DeepExplainer, PartitionExplainer) are used.
+
+\item \textbf{Single XAI method.} This study evaluated only SHAP (TreeExplainer and LinearExplainer). Whether alternative explanation methods such as LIME, Permutation Importance, or Integrated Gradients exhibit similar sensitivity to class imbalance remains unknown. Cross-method comparison under imbalance conditions is an important direction for future work.
+
+\item \textbf{Correlated features.} Several benchmark datasets contain features with high pairwise correlations ($|r| > 0.7$). SHAP values for correlated features are known to be unstable regardless of class imbalance \cite{lundberg2020local}, and the interaction between feature correlation and class imbalance effects was not isolated in this study. The observed SHAP instability may partly reflect correlation-induced variance rather than imbalance effects alone.
+\item \textbf{Binary classification only.} The study focused on binary classification. Multi-class and regression tasks may exhibit different patterns of SHAP instability under imbalance.
+\item \textbf{Artificial imbalance manipulation.} For datasets with native imbalance ratios below the target, artificial imbalance was created by undersampling the minority class. While this controlled approach isolates the effect of the imbalance ratio, it may not fully capture the characteristics of naturally occurring imbalance.
+\item \textbf{Single hyperparameter configuration.} Hyperparameters were tuned once on balanced data and reused across all imbalance ratios. While this design choice controls for model architecture changes (a confound), it may underestimate the stability achievable through ratio-specific tuning.
+\item \textbf{Limited mitigation strategies.} Six strategies were tested. Newer approaches such as BalanceSHAP \cite{liu2022balanced}, generative oversampling (CTGAN), and ensemble-level balancing (BalanceCascade, EasyEnsemble) were not included.
+\end{enumerate}
+
+\subsubsection{Future work}
+
+Several directions merit further investigation:
+
+\begin{enumerate}
+\item \textbf{Causal analysis of SHAP distortion mechanisms.} This study documents the distortion but does not provide a formal mathematical analysis of why specific Shapley axioms are violated under imbalance. Future work could derive theoretical bounds on SHAP value deviation as a function of the imbalance ratio.
+\item \textbf{Correction methods.} Developing post-hoc correction methods that adjust SHAP values to account for known imbalance effects, potentially using the degradation curves established in this study as calibration benchmarks.
+\item \textbf{Extension to other XAI methods.} Investigating whether LIME, Integrated Gradients, and attention-based explanations exhibit similar sensitivity patterns under class imbalance.
+\item \textbf{Multi-class and regression settings.} Extending the five-dimensional evaluation framework to multi-class classification and regression tasks.
+\item \textbf{Interaction with other data quality issues.} Examining how class imbalance interacts with other common data quality problems (missing values, noise, concept drift) in their joint effect on explanation reliability.
+\end{enumerate}
